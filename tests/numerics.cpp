@@ -11,7 +11,7 @@ drain::Scenario single(drain::Index cells, double flow, double diffusion, double
          : std::vector<drain::Node>{{"up", drain::Role::inlet, {}, {}},
                                      {"down", drain::Role::outlet, {}, {}}};
     s.reaches.push_back({"reach", 0, loop ? 0u : 1u, cells, 1, 1, diffusion, 0});
-    s.phases.push_back({end, {flow}, std::vector<double>(s.nodes.size())});
+    s.phases.push_back({end, {flow}, std::vector<double>(s.nodes.size()), {}});
     s.sample_period = end;
     s.cfl = 0.4;
     s.max_steps = 500000;

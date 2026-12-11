@@ -151,6 +151,48 @@ double local_value(const Reach& e, const Initial& entry, Index i, bool periodic)
     return entry.first + entry.second * (std::sin(k * right) - std::sin(k * left)) / (k * dx);
 }
 
+void build_mesh_schedule(Scenario& s) {
+    const auto reach_count = s.reaches.size();
+    s.phase_cells.clear();
+    s.phase_cells.reserve(s.phases.size());
+    std::vector<Index> active;
+    active.reserve(reach_count);
+    for (const auto& reach : s.reaches) {
+        active.push_back(reach.cells);
+    }
+    for (Index p = 0; p < s.phases.size(); ++p) {
+        auto& requested = s.phases[p].remesh;
+        if (requested.empty()) {
+            // Scenarios built programmatically before remesh existed carry no
+            // directive vector: they keep a single mesh for every phase.
+            requested.assign(reach_count, 0);
+        } else if (requested.size() != reach_count) {
+            throw ConfigError("phase mesh vectors do not match topology");
+        }
+        for (Index r = 0; r < reach_count; ++r) {
+            const Index target = requested[r];
+            // A zero entry means "inherit"; an explicit zero from a directive
+            // can never name a legal mesh.
+            if (target != 0 && target < 4) {
+                throw ConfigError("remesh for reach " + s.reaches[r].id +
+                    " needs at least four cells");
+            }
+            if (target != 0) {
+                active[r] = target;
+            }
+        }
+        Index total = 0;
+        for (const Index cells : active) {
+            total += cells;
+        }
+        if (total > cell_limit) {
+            throw ConfigError("phase " + std::to_string(p + 1) +
+                " mesh exceeds the supported cell budget of " + std::to_string(cell_limit));
+        }
+        s.phase_cells.push_back(active);
+    }
+}
+
 } // namespace
 
 const char* role_name(Role r) {
@@ -162,9 +204,26 @@ const char* role_name(Role r) {
     throw ConfigError("unknown node role");
 }
 
+void apply_mesh(Scenario& scenario, const std::vector<Index>& cells) {
+    if (cells.size() != scenario.reaches.size()) {
+        throw ConfigError("mesh schedule does not match the reach count");
+    }
+    Index total = 0;
+    for (Index r = 0; r < scenario.reaches.size(); ++r) {
+        if (cells[r] < 4) {
+            throw ConfigError("invalid mesh for reach " + scenario.reaches[r].id);
+        }
+        scenario.reaches[r].cells = cells[r];
+        scenario.reaches[r].offset = total;
+        total += cells[r];
+    }
+    scenario.cells = total;
+}
+
 void seal_network(Scenario& scenario) {
     validate_controls(scenario);
     connect(scenario);
+    build_mesh_schedule(scenario);
     validate_phases(scenario);
     validate_series(scenario);
 }

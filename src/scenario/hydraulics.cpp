@@ -96,16 +96,21 @@ Index minimum_steps(double duration, double step) {
 
 std::vector<HydraulicForecast> forecast(const Scenario& scenario) {
     std::vector<HydraulicForecast> phases;
-    const Operator transport(scenario);
+    Scenario work = scenario;
     double start = 0;
-    for (const auto& phase : scenario.phases) {
+    for (Index p = 0; p < scenario.phases.size(); ++p) {
+        if (p > 0 && !scenario.phase_cells.empty()) {
+            apply_mesh(work, scenario.phase_cells[p]);
+        }
+        const auto& phase = work.phases[p];
         HydraulicForecast summary{};
         summary.start = start;
         summary.end = phase.end;
+        const Operator transport(work);
         summary.stable_step = transport.step_limit(phase);
         summary.minimum_steps = minimum_steps(phase.end - start, summary.stable_step);
-        water_totals(scenario, phase, summary);
-        fill_external(scenario, phase, summary);
+        water_totals(work, phase, summary);
+        fill_external(work, phase, summary);
         phases.push_back(std::move(summary));
         start = phase.end;
     }

@@ -140,6 +140,7 @@ private:
     bool started_phases_{};
     std::vector<bool> flows_;
     std::vector<bool> supplies_;
+    std::set<Index> remeshed_;
     std::set<Index> initialized_;
 
     double val(const Words& record, Index i) const {
@@ -248,9 +249,11 @@ private:
         const auto reach_count = scenario_.reaches.size();
         const auto node_count = scenario_.nodes.size();
         scenario_.phases.push_back({val(row, 1), std::vector<double>(reach_count),
-                                    std::vector<double>(node_count)});
+                                    std::vector<double>(node_count),
+                                    std::vector<Index>(reach_count, 0)});
         flows_.assign(reach_count, false);
         supplies_.assign(node_count, false);
+        remeshed_.clear();
         open_ = true;
         started_phases_ = true;
     }
@@ -284,8 +287,19 @@ private:
             }
             supplies_[inlet] = true;
             phase.source[inlet] = val(row, 2);
+        } else if (key == "remesh") {
+            require_size(row, 3, line_);
+            const auto reach = resolve(reaches_, row[1], line_);
+            if (!remeshed_.insert(reach).second) {
+                fail(line_, "duplicate remesh for " + row[1]);
+            }
+            const auto target = count(row[2], cell_limit, line_);
+            if (target < 4) {
+                fail(line_, "remesh needs at least four cells for " + row[1]);
+            }
+            phase.remesh[reach] = target;
         } else {
-            fail(line_, "expected flow, supply or end inside phase");
+            fail(line_, "expected flow, supply, remesh or end inside phase");
         }
     }
 };

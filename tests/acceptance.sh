@@ -2,13 +2,20 @@
 set -eu
 build=$1
 secret_free_dir=$(mktemp -d /tmp/drainage-check.XXXXXX)
-trap 'rm -f "$secret_free_dir/one" "$secret_free_dir/two" "$secret_free_dir/plan" "$secret_free_dir/compare"; rmdir "$secret_free_dir"' EXIT HUP INT TERM
+trap 'rm -f "$secret_free_dir/one" "$secret_free_dir/two" "$secret_free_dir/plan" "$secret_free_dir/compare" "$secret_free_dir/relining"; rmdir "$secret_free_dir"' EXIT HUP INT TERM
 "$build/drainage" --check examples/commission.drain
+"$build/drainage" --check examples/relining.drain
 "$build/drainage" --plan examples/commission.drain > "$secret_free_dir/plan"
 "$build/drainage" examples/commission.drain > "$secret_free_dir/one"
 "$build/drainage" examples/commission.drain > "$secret_free_dir/two"
 cmp "$secret_free_dir/one" "$secret_free_dir/two"
 "$build/drainage" --compare examples/commission.drain examples/commission.drain > "$secret_free_dir/compare"
+"$build/drainage" examples/relining.drain > "$secret_free_dir/relining"
+awk -F, '
+$1=="balance" { if ($6 < -1e-9 || $6 > 1e-9) exit 1; print; b=1 }
+$1=="phase" { print; p+=1 }
+$1=="reach" && $2=="line" { if ($3 != 800) exit 1; print; r=1 }
+END { if (!(b && p==2 && r)) exit 1 }' "$secret_free_dir/relining"
 awk -F, '
 $1=="balance" { if ($3 < 12.499999 || $3 > 12.500001 || $6 < -1e-9 || $6 > 1e-9) exit 1; print; b=1 }
 $1=="phase" { print; p+=1 }

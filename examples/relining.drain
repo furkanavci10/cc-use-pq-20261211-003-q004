@@ -1,0 +1,26 @@
+drainage 1
+# Phase 2 replaces part of the trench lining, so the same physical reach is
+# re-meshed at the construction seam while a narrow tracer parcel is in flight.
+run 0.2 0.4 1000000
+node tank inlet
+node fork junction
+node north outlet
+node south outlet
+reach trunk tank fork 200 8 1 0
+reach line fork north 400 10 1 0
+reach side fork south 100 10 1 0
+site guard line 7 0.25
+initial line patch 1 1.0 1.4
+phase 2
+flow trunk 1
+flow line 1
+flow side 0
+supply tank 0
+end
+phase 9
+flow trunk 1
+flow line 1
+flow side 0
+supply tank 0
+remesh line 800
+end

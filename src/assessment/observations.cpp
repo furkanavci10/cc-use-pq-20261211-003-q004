@@ -58,19 +58,26 @@ void include(SiteSeries& site, Reading next, double threshold) {
 
 } // namespace
 
-Observer::Observer(const Scenario& s) : scenario_(s), series_(s.sites.size()) {
+Observer::Observer(const Scenario& s) : scenario_(&s), series_(s.sites.size()) {
     if (s.phases.empty()) {
         throw std::logic_error("cannot observe a rehearsal with no stages");
     }
 }
 
+void Observer::rebind(const Scenario& s) {
+    if (s.sites.size() != series_.size()) {
+        throw std::logic_error("observer can only rebind to the same physical sites");
+    }
+    scenario_ = &s;
+}
+
 void Observer::capture(double time, const Field& state) {
-    if (!std::isfinite(time) || time < 0 || state.size() != scenario_.cells) {
+    if (!std::isfinite(time) || time < 0 || state.size() != scenario_->cells) {
         throw std::logic_error("invalid site observation");
     }
-    for (Index i = 0; i < scenario_.sites.size(); ++i) {
-        const auto& site = scenario_.sites[i];
-        const double measured = read_site(scenario_.reaches[site.reach], site.position, state);
+    for (Index i = 0; i < scenario_->sites.size(); ++i) {
+        const auto& site = scenario_->sites[i];
+        const double measured = read_site(scenario_->reaches[site.reach], site.position, state);
         if (!std::isfinite(measured)) {
             throw std::runtime_error("could not observe site " + site.id);
         }

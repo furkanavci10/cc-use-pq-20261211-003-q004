@@ -38,19 +38,28 @@ double total_inventory(const Scenario& scenario, const Field& state) {
 } // namespace
 
 Account::Account(const Scenario& scenario, const Field& first)
-    : scenario_(scenario), nodes_(scenario.nodes.size()), initial_(total_inventory(scenario, first)) {}
+    : scenario_(&scenario), nodes_(scenario.nodes.size()),
+      initial_(total_inventory(scenario, first)) {}
+
+void Account::rebind(const Scenario& scenario) {
+    if (scenario.nodes.size() != nodes_.size() ||
+        scenario.reaches.size() != scenario_->reaches.size()) {
+        throw std::logic_error("ledger can only rebind to the same physical network");
+    }
+    scenario_ = &scenario;
+}
 
 void Account::advance(const Exchange& exchange) {
     if (exchange.inlet.size() != nodes_.size() || exchange.outlet.size() != nodes_.size()) {
         throw std::logic_error("boundary summary does not match node count");
     }
     for (Index i = 0; i < nodes_.size(); ++i) {
-        const auto role = scenario_.nodes[i].role;
+        const auto role = scenario_->nodes[i].role;
         const double incoming = exchange.inlet[i];
         const double outgoing = exchange.outlet[i];
         if (!std::isfinite(incoming) || !std::isfinite(outgoing) || incoming < 0 || outgoing < -1e-9 ||
             (role != Role::inlet && incoming != 0) || (role != Role::outlet && outgoing != 0)) {
-            throw std::runtime_error("invalid boundary exchange at " + scenario_.nodes[i].id);
+            throw std::runtime_error("invalid boundary exchange at " + scenario_->nodes[i].id);
         }
         nodes_[i].supplied += incoming;
         nodes_[i].received += outgoing;
@@ -64,18 +73,18 @@ Closure Account::close(const Field& state) const {
         supplied.add(node.supplied);
         received.add(node.received);
     }
-    const double stored = total_inventory(scenario_, state);
+    const double stored = total_inventory(*scenario_, state);
     const double residual = initial_ + supplied.value() - received.value() - stored;
     return {initial_, supplied.value(), received.value(), stored, residual};
 }
 
 std::vector<double> Account::reach_inventory(const Field& state) const {
-    if (state.size() != scenario_.cells) {
+    if (state.size() != scenario_->cells) {
         throw std::logic_error("inventory field does not match the scenario");
     }
     std::vector<double> inventory;
-    inventory.reserve(scenario_.reaches.size());
-    for (const auto& reach : scenario_.reaches) {
+    inventory.reserve(scenario_->reaches.size());
+    for (const auto& reach : scenario_->reaches) {
         Sum local;
         for (Index i = 0; i < reach.cells; ++i) {
             local.add(state[reach.offset + i]);

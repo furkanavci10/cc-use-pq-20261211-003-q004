@@ -63,11 +63,14 @@ void write_receipts(std::ostream& stream, const Scenario& scenario, const Result
 void write_reaches(std::ostream& stream, const Scenario& scenario, const Result& result) {
     stream << "INVENTORY,reach,cells,stored,minimum,maximum\n";
     for (Index i = 0; i < scenario.reaches.size(); ++i) {
-        const auto& reach = scenario.reaches[i];
-        const auto first = result.final_state.begin() + static_cast<Field::difference_type>(reach.offset);
-        const auto end = first + static_cast<Field::difference_type>(reach.cells);
+        const Index cells = result.reach_cells.empty() ? scenario.reaches[i].cells
+                                                        : result.reach_cells[i];
+        const Index offset = result.reach_offsets.empty() ? scenario.reaches[i].offset
+                                                          : result.reach_offsets[i];
+        const auto first = result.final_state.begin() + static_cast<Field::difference_type>(offset);
+        const auto end = first + static_cast<Field::difference_type>(cells);
         const auto extrema = std::minmax_element(first, end);
-        stream << "reach," << reach.id << ',' << reach.cells << ',' << result.inventory[i]
+        stream << "reach," << scenario.reaches[i].id << ',' << cells << ',' << result.inventory[i]
             << ',' << *extrema.first << ',' << *extrema.second << '\n';
     }
 }
